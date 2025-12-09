@@ -1,0 +1,109 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  ADMIN
+  BUSINESS_OWNER
+}
+
+enum ApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum BusinessType {
+  SOLE_PROPRIETORSHIP
+  PARTNERSHIP
+  LIMITED_LIABILITY
+  CORPORATION
+}
+
+
+model User {
+  id          String        @id @default(uuid())
+  fullName    String
+  email       String        @unique
+  password    String
+  phoneNumber String?
+  role        UserRole      @default(BUSINESS_OWNER)
+  isVerified  Boolean       @default(false)
+  
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  
+  // For email verification (OTP)
+  verificationOtp        String?
+  verificationOtpExpires DateTime?
+  
+  // For password reset (OTP)
+  resetOtp        String?
+  resetOtpExpires DateTime?
+
+  // Relation: One user can have many business applications
+  businessRegistrations BusinessRegistration[]
+
+  @@map("users")
+}
+
+
+model Business {
+  id                String                 @id @default(uuid())
+  businessName      String                 @unique
+  businessType      BusinessType
+  industry          String
+  description       String
+  address           String
+  city              String
+  phoneNumber       String
+  email             String?
+  website           String?
+  numberOfEmployees Int?
+
+  // One business has one application (MVP simplicity)
+  application BusinessRegistration?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("businesses")
+}
+
+
+model BusinessRegistration {
+  id                String             @id @default(uuid())
+  
+  applicationNumber String?            @unique
+  status            ApplicationStatus  @default(PENDING)
+  
+  submittedAt       DateTime           @default(now())
+  reviewedAt        DateTime?
+  
+  rejectionReason   String?
+  licenseNumber     String?            @unique
+  licenseIssuedAt   DateTime?
+
+  // FK → User (who submitted the business)
+  userId  String
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // FK → Business (business info)
+  businessId String   @unique
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("business_registrations")
+}
